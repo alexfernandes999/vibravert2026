@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { alertaFilaAssistencia } from "@/lib/email";
 import { NOME_MODELO, type Modelo } from "@/lib/regras/tipos";
+import { avisarEquipeNovo } from "./aviso-equipe";
 
 /**
  * Quem recebe o aviso da fila de decisão. ASSISTENCIA_ALERTA (e-mails separados
@@ -33,6 +34,7 @@ export async function avisarNovoNaFila(chamadoId: string) {
     });
     if (!c || c.status !== "EM_ANALISE") return;
     for (const para of await destinatarios()) await alertaFilaAssistencia(para, "novo", [linha(c)]);
+    await avisarEquipeNovo(c);
   } catch (e) {
     console.error("[assistencia] aviso da fila falhou:", e);
   }

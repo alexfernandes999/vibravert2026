@@ -6,6 +6,7 @@ import { brl } from "@/lib/formato";
 import QRCode from "qrcode";
 import { configurado } from "@/lib/mercadopago";
 import { PixDoPedido } from "@/components/pix-do-pedido";
+import { EsperarPagamento } from "@/components/esperar-pagamento";
 import { Comprou, ConversaoGoogle } from "@/components/rastreio";
 import { configPublica } from "@/lib/marketing";
 import { BotaoPagar } from "@/components/botao-pagar";
@@ -13,6 +14,9 @@ import { BotaoPagar } from "@/components/botao-pagar";
 import { TELEFONE, whatsappLink } from "@/lib/contato";
 import { ObrigadoPeloPedido } from "@/components/obrigado-pelo-pedido";
 export const metadata: Metadata = { title: "Pedido", robots: { index: false, follow: false } };
+
+/** Situação do pagamento sempre do banco: a tela confere sozinha enquanto o Pix não cai. */
+export const dynamic = "force-dynamic";
 
 const ROTULO: Record<string, { t: string; d: string; cor: string }> = {
   AGUARDANDO_PAGAMENTO: { t: "Aguardando pagamento", d: "Assim que o pagamento for confirmado, o pedido entra em separação.", cor: "text-atencao" },
@@ -94,6 +98,10 @@ export default async function Pedido({ params }: { params: Promise<{ numero: str
       {/* Quando a cobrança já nasceu com o PIX ou o boleto, não há para onde
           mandar a pessoa · o que ela precisa está aqui. O botão de pagar só
           faz sentido quando a cobrança acontece do outro lado. */}
+      {/* Pix e cartão em análise caem em minutos: a tela vira "pago" sozinha e
+          a conversão dispara. Boleto leva dias · não fica conferindo. */}
+      {p.status === "AGUARDANDO_PAGAMENTO" && !p.boletoUrl && <EsperarPagamento />}
+
       {p.status === "AGUARDANDO_PAGAMENTO" && p.pixCodigo && (
         <PixDoPedido
           codigo={p.pixCodigo}
