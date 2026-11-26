@@ -181,6 +181,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             }}
           />
         )}
+        {/* Origem das propostas (Alex 26/11): guarda UTM/gclid/fbclid por 30 dias e põe no texto
+            de qualquer botão de WhatsApp o código e a visita, ex. "(ref. GA-VV #KXQWER)". O ARF System
+            lê o código na conversa e a proposta sai com a origem preenchida. Pequeno e assíncrono. */}
+        <script src="https://arf-conversas.netlify.app/arf-origem.js" data-loja="VV" async />
       </head>
       <body>
         <Rastreio pixel={mkt.pixelMeta} gtm={mkt.gtmId} ga4={mkt.ga4} ads={mkt.googleAds} />
