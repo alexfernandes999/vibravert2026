@@ -12,10 +12,22 @@ import { assuntoVibrinha, fichaCliente, lerVibrinha, paramsPessoa, telefoneE164,
  *
  * Assunto: Vendas ou SAC. O chamado é sempre SAC; a Vibrinha é classificada
  * pelo que a pessoa escreveu; o WhatsApp, pelo que o originou.
+ *
+ * Estado: aberto ou encerrado. Encerrar é organização da caixa de entrada, não
+ * mexe no chamado nem no Conversas. Fica na trilha de auditoria (Registro: quem
+ * e quando, nunca apagado); reabrir é outro registro. Mensagem nova depois do
+ * encerramento reabre sozinho. Chamado finalizado já nasce encerrado.
  */
 
 export const CANAIS_ATENDIMENTO = ["Chat do site", "Formulário", "WhatsApp"] as const;
 export type CanalAtendimento = (typeof CANAIS_ATENDIMENTO)[number];
+export const ESTADOS_ATENDIMENTO = ["Abertos", "Encerrados"] as const;
+export type EstadoAtendimento = (typeof ESTADOS_ATENDIMENTO)[number];
+
+const ENCERROU = "encerrou o atendimento";
+const REABRIU = "reabriu o atendimento";
+
+export type Encerramento = { em: Date; por: string };
 
 export type ItemAtendimento = {
   chave: string; // v:<conversa> · c:<protocolo> · w:<conversa do Conversas>
@@ -29,6 +41,8 @@ export type ItemAtendimento = {
   telefone: string | null;
   email: string | null;
   documento: string | null;
+  /** Encerrado: quando e por quem. Null = aberto. */
+  encerrado: Encerramento | null;
 };
 
 type ConversaWhats = {
@@ -69,7 +83,33 @@ async function whatsappDoSite(): Promise<{ conversas: ConversaWhats[]; erro?: st
   }
 }
 
-export type FiltroAtendimento = { canal?: string | null; assunto?: string | null; q?: string | null };
+/** O último encerrar/reabrir de cada atendimento, pela trilha de auditoria. */
+async function encerramentos() {
+  const r = await prisma.registro.findMany({
+    where: { acao: { in: [ENCERROU, REABRIU] }, alvo: { not: null } },
+    orderBy: { criadoEm: "desc" },
+    take: 5000,
+    select: { acao: true, alvo: true, criadoEm: true, usuario: { select: { nome: true } } },
+  });
+  const ultimo = new Map<string, { encerrou: boolean; em: Date; por: string }>();
+  for (const x of r) if (!ultimo.has(x.alvo!)) ultimo.set(x.alvo!, { encerrou: x.acao === ENCERROU, em: x.criadoEm, por: x.usuario.nome });
+  return ultimo;
+}
+
+function estadoDe(i: Omit<ItemAtendimento, "encerrado">, u: { encerrou: boolean; em: Date; por: string } | undefined): Encerramento | null {
+  // Quem mexeu por último manda, a não ser que tenha chegado coisa nova depois.
+  if (u) return u.encerrou && u.em >= i.quando ? { em: u.em, por: u.por } : null;
+  if (i.canal === "Formulário" && i.status && CHAMADO_FECHADO.includes(i.status)) return { em: i.quando, por: "chamado finalizado" };
+  return null;
+}
+
+/** Encerrar ou reabrir: um registro novo na trilha, com quem fez. */
+export async function marcarAtendimento(chave: string, encerrar: boolean, usuarioId: string) {
+  if (!/^[vcw]:.+/.test(chave)) throw new Error("atendimento inválido");
+  await prisma.registro.create({ data: { usuarioId, acao: encerrar ? ENCERROU : REABRIU, alvo: chave } });
+}
+
+export type FiltroAtendimento = { canal?: string | null; assunto?: string | null; q?: string | null; estado?: string | null };
 
 export async function listarAtendimento(f: FiltroAtendimento = {}) {
   const canal = (CANAIS_ATENDIMENTO as readonly string[]).includes(f.canal ?? "") ? (f.canal as CanalAtendimento) : null;
@@ -77,37 +117,37 @@ export async function listarAtendimento(f: FiltroAtendimento = {}) {
   const q = f.q?.trim() || null;
   const qd = q ? q.replace(/\D/g, "") : "";
 
-  const [chats, chamados, whats] = await Promise.all([
-    !canal || canal === "Chat do site"
-      ? prisma.conversa.findMany({
-          where: q
-            ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { dialogo: { contains: q, mode: "insensitive" } }] }
-            : { dialogo: { not: "" } },
-          orderBy: { criadoEm: "desc" },
-          take: 150,
-        })
-      : [],
-    !canal || canal === "Formulário"
-      ? prisma.chamado.findMany({
-          where: q
-            ? {
-                OR: [
-                  { nome: { contains: q, mode: "insensitive" } },
-                  { protocolo: { contains: q.toUpperCase() } },
-                  { email: { contains: q, mode: "insensitive" } },
-                  ...(qd.length >= 5 ? [{ documento: { startsWith: qd } }, { telefone: { endsWith: qd.slice(-8) } }] : []),
-                ],
-              }
-            : undefined,
-          orderBy: { criadoEm: "desc" },
-          take: 150,
-          select: { protocolo: true, nome: true, status: true, modelo: true, ocorrido: true, criadoEm: true, telefone: true, email: true, documento: true },
-        })
-      : [],
-    !canal || canal === "WhatsApp" ? whatsappDoSite() : Promise.resolve<{ conversas: ConversaWhats[]; erro?: string }>({ conversas: [] }),
+  const estado: EstadoAtendimento = f.estado === "Encerrados" ? "Encerrados" : "Abertos";
+
+  // As três fontes sempre: os números das abas precisam bater com o que cada uma mostra.
+  const [chats, chamados, whats, ultimo] = await Promise.all([
+    prisma.conversa.findMany({
+      where: q
+        ? { OR: [{ nome: { contains: q, mode: "insensitive" } }, { dialogo: { contains: q, mode: "insensitive" } }] }
+        : { dialogo: { not: "" } },
+      orderBy: { criadoEm: "desc" },
+      take: 150,
+    }),
+    prisma.chamado.findMany({
+      where: q
+        ? {
+            OR: [
+              { nome: { contains: q, mode: "insensitive" } },
+              { protocolo: { contains: q.toUpperCase() } },
+              { email: { contains: q, mode: "insensitive" } },
+              ...(qd.length >= 5 ? [{ documento: { startsWith: qd } }, { telefone: { endsWith: qd.slice(-8) } }] : []),
+            ],
+          }
+        : undefined,
+      orderBy: { criadoEm: "desc" },
+      take: 150,
+      select: { protocolo: true, nome: true, status: true, modelo: true, ocorrido: true, criadoEm: true, telefone: true, email: true, documento: true },
+    }),
+    whatsappDoSite(),
+    encerramentos(),
   ]);
 
-  const itens: ItemAtendimento[] = [];
+  const itens: Omit<ItemAtendimento, "encerrado">[] = [];
   for (const c of chats) {
     const v = lerVibrinha(c.dialogo);
     const ultimaDoCliente = [...v.mensagens].reverse().find((m) => m.de === "cliente")?.texto;
@@ -158,12 +198,21 @@ export async function listarAtendimento(f: FiltroAtendimento = {}) {
     });
   }
 
-  const contagem = Object.fromEntries(CANAIS_ATENDIMENTO.map((c) => [c, itens.filter((i) => i.canal === c).length])) as Record<CanalAtendimento, number>;
-  const lista = itens
+  const todos: ItemAtendimento[] = itens
+    .map((i) => ({ ...i, encerrado: estadoDe(i, ultimo.get(i.chave)) }))
     .filter((i) => !assunto || i.assunto === assunto)
-    .sort((a, b) => b.quando.getTime() - a.quando.getTime())
-    .slice(0, 200);
-  return { itens: lista, contagem, erroWhatsapp: whats.erro, whatsapp: whats.conversas };
+    .sort((a, b) => b.quando.getTime() - a.quando.getTime());
+  const noEstado = (i: ItemAtendimento, e: EstadoAtendimento) => (e === "Encerrados") === Boolean(i.encerrado);
+
+  // Cada número conta o que aparece ao clicar nele, com os outros filtros mantidos.
+  const contagem = Object.fromEntries(
+    CANAIS_ATENDIMENTO.map((c) => [c, todos.filter((i) => i.canal === c && noEstado(i, estado)).length]),
+  ) as Record<CanalAtendimento, number>;
+  const porEstado = Object.fromEntries(
+    ESTADOS_ATENDIMENTO.map((e) => [e, todos.filter((i) => (!canal || i.canal === canal) && noEstado(i, e)).length]),
+  ) as Record<EstadoAtendimento, number>;
+  const lista = todos.filter((i) => (!canal || i.canal === canal) && noEstado(i, estado)).slice(0, 200);
+  return { itens: lista, todos, estado, contagem, porEstado, erroWhatsapp: whats.erro, whatsapp: whats.conversas };
 }
 
 /**
