@@ -54,9 +54,10 @@ function Campo({
 }
 
 export function FormMarketing({
-  pixelMeta, gtmId, ga4, googleAds, rotuloCompra, testeCapi, temToken, ativo, base, ofertas, atualizadoEm,
+  pixelMeta, gtmId, ga4, googleAds, rotuloCompra, rotuloWhatsapp, rotuloTelefone, testeCapi, temToken, ativo, base, ofertas, atualizadoEm,
 }: {
   pixelMeta: string; gtmId: string; ga4: string; googleAds: string; rotuloCompra: string;
+  rotuloWhatsapp: string; rotuloTelefone: string;
   testeCapi: string; temToken: boolean;
   ativo: boolean; base: string; ofertas: number; atualizadoEm: string | null;
 }) {
@@ -141,7 +142,7 @@ export function FormMarketing({
 
       <fieldset className="rounded-caixa border border-linha bg-superficie p-5">
         <legend className="px-1.5 text-[11.5px] font-extrabold uppercase tracking-wide text-mudo">
-          Google Ads · conversão de compra
+          Google Ads · conversões
         </legend>
 
         <div className="grid gap-4">
@@ -157,6 +158,20 @@ export function FormMarketing({
             rotulo="Rótulo da conversão"
             dica="Na mesma tela, logo abaixo do ID · é a segunda parte, depois da barra. Costuma ser uma sequência de letras e números."
             valor={rotuloCompra}
+            placeholder="AbC-D_efGh12ijkLMn"
+          />
+          <Campo
+            nome="rotuloWhatsapp"
+            rotulo="Rótulo da conversão · clique no WhatsApp"
+            dica="Opcional. Crie no Google Ads uma conversão de site, categoria Contato, sem valor, contagem Uma. Dispara em qualquer botão de WhatsApp da loja."
+            valor={rotuloWhatsapp}
+            placeholder="AbC-D_efGh12ijkLMn"
+          />
+          <Campo
+            nome="rotuloTelefone"
+            rotulo="Rótulo da conversão · clique no telefone"
+            dica="Opcional. Mesma coisa, para o toque no número de telefone (links tel:)."
+            valor={rotuloTelefone}
             placeholder="AbC-D_efGh12ijkLMn"
           />
         </div>

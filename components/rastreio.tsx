@@ -31,6 +31,8 @@ export function Rastreio({
   gtm,
   ga4,
   ads,
+  rotuloWhatsapp,
+  rotuloTelefone,
 }: {
   pixel: string | null;
   gtm: string | null;
@@ -38,9 +40,62 @@ export function Rastreio({
   ga4: string | null;
   /** Conta do Google Ads · AW-… É o que liga o clique pago à venda. */
   ads: string | null;
+  /** Rótulo da conversão "clique no WhatsApp" no Google Ads. */
+  rotuloWhatsapp?: string | null;
+  /** Rótulo da conversão "clique no telefone" no Google Ads. */
+  rotuloTelefone?: string | null;
 }) {
   const caminho = usePathname();
   const primeira = useRef(true);
+
+  /**
+   * Clique em WhatsApp e em telefone.
+   *
+   * Um ouvinte só, no documento, em vez de um onClick em cada botão: os links
+   * estão em mais de dez lugares (cabeçalho, rodapé, ficha do produto,
+   * Vibrinha, pedido, assistência) e o próximo botão que alguém criar já nasce
+   * medido. Na fase de captura, para valer mesmo que o botão pare o evento.
+   *
+   * Vai ao Analytics sempre, e ao Google Ads quando o rótulo está preenchido
+   * no painel. Não é compra e não leva valor · quem conta "uma por clique" é a
+   * configuração da conversão na conta, não a loja.
+   */
+  useEffect(() => {
+    if (!ga4 && !ads) return;
+    let ultimo = "";
+    let quando = 0;
+
+    function clique(e: MouseEvent) {
+      const alvo = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      const href = alvo?.getAttribute("href") ?? "";
+      const canal = /^tel:/i.test(href)
+        ? "telefone"
+        : /wa\.me\/|whatsapp\.com\/|^whatsapp:/i.test(href)
+          ? "whatsapp"
+          : null;
+      if (!canal || !window.gtag) return;
+
+      // Toque duplo no mesmo botão é uma intenção só.
+      const agora = Date.now();
+      if (canal === ultimo && agora - quando < 2000) return;
+      ultimo = canal;
+      quando = agora;
+
+      if (ga4) {
+        window.gtag("event", canal === "whatsapp" ? "clique_whatsapp" : "clique_telefone", {
+          send_to: ga4,
+          page_path: window.location.pathname,
+        });
+      }
+      const rotulo = canal === "whatsapp" ? rotuloWhatsapp : rotuloTelefone;
+      if (ads && rotulo) {
+        window.gtag("event", "conversion", { send_to: `${ads}/${rotulo}` });
+      }
+    }
+
+    document.addEventListener("click", clique, true);
+    return () => document.removeEventListener("click", clique, true);
+  }, [ga4, ads, rotuloWhatsapp, rotuloTelefone]);
 
   /**
    * PageView a cada troca de página.

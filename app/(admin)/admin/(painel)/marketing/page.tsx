@@ -32,6 +32,8 @@ export default async function Marketing() {
         ga4={m?.ga4 ?? ""}
         googleAds={m?.googleAds ?? ""}
         rotuloCompra={m?.rotuloCompra ?? ""}
+        rotuloWhatsapp={m?.rotuloWhatsapp ?? ""}
+        rotuloTelefone={m?.rotuloTelefone ?? ""}
         testeCapi={m?.testeCapi ?? ""}
         temToken={Boolean(m?.tokenCapi)}
         ativo={m?.ativo ?? true}

@@ -803,6 +803,11 @@ model Marketing {
   /// semanas otimizando para nada.
   googleAds    String?
   rotuloCompra String?
+  /// Conversões de contato: clique em botão de WhatsApp e clique em telefone.
+  /// Sem valor · servem para a campanha enxergar quem chama em vez de comprar
+  /// pelo site. Colunas criadas por prisma/sql/marketing-contato.sql.
+  rotuloWhatsapp String?
+  rotuloTelefone String?
 
   /// Segredo. Nunca sai numa resposta pública · só o servidor o usa para
   /// mandar a venda pela API de Conversões.

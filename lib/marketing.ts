@@ -16,6 +16,8 @@ export type Config = {
   ga4: string | null;
   googleAds: string | null;
   rotuloCompra: string | null;
+  rotuloWhatsapp: string | null;
+  rotuloTelefone: string | null;
   temToken: boolean;
   ativo: boolean;
 };
@@ -24,7 +26,7 @@ export type Config = {
 export async function configPublica(): Promise<Config> {
   try {
     const m = await prisma.marketing.findUnique({ where: { id: "unico" } });
-    const vazio = { pixelMeta: null, gtmId: null, ga4: null, googleAds: null, rotuloCompra: null, temToken: false, ativo: false };
+    const vazio = { pixelMeta: null, gtmId: null, ga4: null, googleAds: null, rotuloCompra: null, rotuloWhatsapp: null, rotuloTelefone: null, temToken: false, ativo: false };
     if (!m || !m.ativo) return vazio;
     return {
       pixelMeta: m.pixelMeta || null,
@@ -32,12 +34,14 @@ export async function configPublica(): Promise<Config> {
       ga4: m.ga4 || null,
       googleAds: m.googleAds || null,
       rotuloCompra: m.rotuloCompra || null,
+      rotuloWhatsapp: m.rotuloWhatsapp || null,
+      rotuloTelefone: m.rotuloTelefone || null,
       temToken: Boolean(m.tokenCapi),
       ativo: m.ativo,
     };
   } catch {
     // Sem banco a loja continua vendendo · rastreio não é essencial.
-    return { pixelMeta: null, gtmId: null, ga4: null, googleAds: null, rotuloCompra: null, temToken: false, ativo: false };
+    return { pixelMeta: null, gtmId: null, ga4: null, googleAds: null, rotuloCompra: null, rotuloWhatsapp: null, rotuloTelefone: null, temToken: false, ativo: false };
   }
 }
 

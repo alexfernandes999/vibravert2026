@@ -44,6 +44,8 @@ export async function GET() {
       gtm: m?.gtmId ? `configurado (${m.gtmId})` : "FALTA",
       googleAds: m?.googleAds ? `configurado (${m.googleAds})` : "FALTA",
       conversaoCompra: m?.rotuloCompra ? "configurada" : "FALTA · a campanha não sabe o que é uma venda",
+      conversaoWhatsapp: m?.rotuloWhatsapp ? "configurada" : "FALTA · só vai ao Analytics",
+      conversaoTelefone: m?.rotuloTelefone ? "configurada" : "FALTA · só vai ao Analytics",
       modoTeste: m?.testeCapi ? `LIGADO (${m.testeCapi}) · as vendas não contam` : "desligado",
       alteradoEm: m?.atualizadoEm ?? null,
     },

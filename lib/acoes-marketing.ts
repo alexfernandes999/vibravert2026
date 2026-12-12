@@ -20,6 +20,8 @@ export async function salvarMarketing(dados: FormData) {
   const ga4 = texto("ga4").toUpperCase();
   const ads = texto("googleAds").toUpperCase();
   const rotulo = texto("rotuloCompra");
+  const rotuloWhats = texto("rotuloWhatsapp");
+  const rotuloTel = texto("rotuloTelefone");
   const token = texto("tokenCapi");
   const teste = texto("testeCapi");
 
@@ -35,7 +37,7 @@ export async function salvarMarketing(dados: FormData) {
   if (ads && !/^AW-\d{9,}$/.test(ads)) {
     return { erro: "O id do Google Ads tem o formato AW-123456789." };
   }
-  if (rotulo && !ads) {
+  if ((rotulo || rotuloWhats || rotuloTel) && !ads) {
     return { erro: "O rótulo da conversão só funciona junto com o id do Google Ads." };
   }
 
@@ -48,6 +50,8 @@ export async function salvarMarketing(dados: FormData) {
       ga4: ga4 || null,
       googleAds: ads || null,
       rotuloCompra: rotulo || null,
+      rotuloWhatsapp: rotuloWhats || null,
+      rotuloTelefone: rotuloTel || null,
       tokenCapi: token || null,
       testeCapi: teste || null,
       ativo: dados.get("ativo") === "on",
@@ -58,6 +62,8 @@ export async function salvarMarketing(dados: FormData) {
       ga4: ga4 || null,
       googleAds: ads || null,
       rotuloCompra: rotulo || null,
+      rotuloWhatsapp: rotuloWhats || null,
+      rotuloTelefone: rotuloTel || null,
       // Em branco mantém o que estava · só troca quando alguém digita outro.
       ...(token ? { tokenCapi: token } : {}),
       testeCapi: teste || null,

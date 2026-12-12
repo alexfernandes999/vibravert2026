@@ -187,7 +187,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script src="https://arf-conversas.netlify.app/arf-origem.js" data-loja="VV" async />
       </head>
       <body>
-        <Rastreio pixel={mkt.pixelMeta} gtm={mkt.gtmId} ga4={mkt.ga4} ads={mkt.googleAds} />
+        <Rastreio
+          pixel={mkt.pixelMeta}
+          gtm={mkt.gtmId}
+          ga4={mkt.ga4}
+          ads={mkt.googleAds}
+          rotuloWhatsapp={mkt.rotuloWhatsapp}
+          rotuloTelefone={mkt.rotuloTelefone}
+        />
         {tarja && (
           <div className="relative overflow-hidden bg-marca-escuro">
             <div
